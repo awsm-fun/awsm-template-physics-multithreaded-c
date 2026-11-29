@@ -1,4 +1,4 @@
-// awsm-renderer-kit v0.1.4: js/fullscreen.js, copied by the kit's scripts/sync-js.sh.
+// awsm-renderer-kit v0.1.5: js/fullscreen.js, copied by the kit's scripts/sync-js.sh.
 // Do not edit this copy: change the kit, then sync again.
 //
 // fullscreen.js — fullscreen for an app's page (its Fullscreen button and the

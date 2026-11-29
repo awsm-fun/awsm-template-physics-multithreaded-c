@@ -440,6 +440,42 @@ body {
   accent-color: #7fd1ff;
 }
 
+/* The Auto button beside the slider (awsm-renderer-kit 0.1.5): lit
+   (aria-pressed) while the resolution is automatic; after a slider drag, a
+   press goes back to it. */
+.settings-auto {
+  margin-left: auto;
+  font: inherit;
+  font-size: 11.5px;
+  color: #8fa3c4;
+  background: rgba(20, 30, 48, 0.85);
+  border: 1px solid rgba(127, 209, 255, 0.2);
+  border-radius: 999px;
+  padding: 3px 10px;
+  cursor: pointer;
+}
+
+.settings-auto:hover {
+  color: #e8edf7;
+  border-color: #7fd1ff;
+}
+
+.settings-auto[aria-pressed='true'] {
+  color: #7fd1ff;
+  border-color: rgba(127, 209, 255, 0.6);
+  background: rgba(127, 209, 255, 0.12);
+  cursor: default;
+}
+
+.settings-row .settings-label {
+  white-space: nowrap;
+}
+
+.settings-row .res-slider {
+  flex: 0 1 150px;
+  min-width: 90px;
+}
+
 .settings-hint {
   margin: 16px 0 0;
   font-size: 11.5px;
@@ -785,7 +821,10 @@ body {
   mask-image: linear-gradient(to bottom, transparent 0%, black 35%);
 }
 
+/* flex-shrink: 0: a full log drops its oldest lines off the top; shrinking
+   would squeeze every line shorter than its text. */
 #loading-log div {
+  flex-shrink: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

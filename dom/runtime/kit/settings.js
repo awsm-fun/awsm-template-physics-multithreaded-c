@@ -1,4 +1,4 @@
-// awsm-renderer-kit v0.1.4: js/settings.js, copied by the kit's scripts/sync-js.sh.
+// awsm-renderer-kit v0.1.5: js/settings.js, copied by the kit's scripts/sync-js.sh.
 // Do not edit this copy: change the kit, then sync again.
 //
 // settings.js — the graphics settings and how the canvas is sized: the JS
@@ -54,11 +54,11 @@ export const SETTINGS_TYPES = [
 // ── ?reset ─────────────────────────────────────────────────────────────────
 
 // The keys `?reset` clears that are present now: the kit's own (`res_scale`,
-// `aa`, `stats`, every `stats_open_*`), the legacy pair, and the app's
+// `res_pixels`, `aa`, `stats`, every `stats_open_*`), the legacy pair, and the app's
 // `extraKeys` (full keys). Nothing else under the prefix: a game's best
 // score or progress survives.
 export function resetKeys({ prefix, extraKeys = [], legacyAaKeys = null }) {
-  const keys = [`${prefix}res_scale`, `${prefix}aa`, `${prefix}stats`];
+  const keys = [`${prefix}res_scale`, `${prefix}res_pixels`, `${prefix}aa`, `${prefix}stats`];
   const open = `${prefix}stats_open_`;
   keys.push(...storageKeys().filter((key) => key.startsWith(open)));
   if (legacyAaKeys) keys.push(...legacyAaKeys);
@@ -78,6 +78,14 @@ export function resetSettingsIfAsked(options) {
 }
 
 // ── The resolution policy: the twin of ResolutionPolicy / ResolutionState ──
+
+// A scale the user chose holds while the canvas has at most this many times
+// the native pixels it had then: smaller is always cheaper, and a little
+// larger (a resized window) is close enough. Bigger than that (fullscreen,
+// another screen) and the choice no longer says what it costs: the default
+// applies, or the choice if that is lower (never heavier than either), until
+// the canvas is back near its size.
+export const USER_SCALE_GROWTH = 1.25;
 //
 // `policy` is the `resolution` of the worker's `settings-options`: minScale,
 // maxScale, step, pixelBudget, minEffectiveDpr, coarseStart, softwareStart
@@ -142,18 +150,42 @@ export class ResolutionState {
   #scale;
   #maxTexture;
   #tunedPixels = null;
+  // The user's scale (the slider, or stored) and the canvas's native pixels
+  // when it was chosen: it holds up to USER_SCALE_GROWTH times that.
+  #userScale = null;
+  #userPixels = null;
 
-  // `stored`: the stored scale or null (a stored scale is the user's and is
-  // never overridden).
-  constructor(policy, nativeW, nativeH, dpr, device, stored) {
+  // `stored`: the stored scale or null (a stored scale is the user's, and
+  // no auto-tuner moves it). `storedPixels`: the native pixels it was chosen
+  // at (default: this canvas's; NaN, as for a scale stored before 0.1.5,
+  // holds nowhere).
+  constructor(policy, nativeW, nativeH, dpr, device, stored, storedPixels = nativeW * nativeH) {
     this.#policy = policy;
     this.#nativeW = Math.max(nativeW, 1);
     this.#nativeH = Math.max(nativeH, 1);
     this.#dpr = Math.max(dpr, 1);
     this.#cap = policyCap(policy, device);
-    this.#user = stored !== null && stored !== undefined;
+    if (stored !== null && stored !== undefined) {
+      this.#userScale = clampScale(policy, stored);
+      this.#userPixels = storedPixels;
+    }
+    this.#user = this.#userHolds();
     this.#maxTexture = policy.maxTexture;
-    this.#scale = this.#user ? clampScale(policy, stored) : this.autoScale();
+    this.#scale = this.#user ? this.#userScale : this.#lighter(this.autoScale());
+  }
+
+  // A default scale, no higher than an outgrown user choice.
+  #lighter(scale) {
+    return this.#userScale === null ? scale : Math.min(scale, this.#userScale);
+  }
+
+  #userHolds() {
+    return this.#userScale !== null && this.nativePixels <= this.#userPixels * USER_SCALE_GROWTH;
+  }
+
+  // The canvas's size in device pixels, before the scale.
+  get nativePixels() {
+    return this.#nativeW * this.#nativeH;
   }
 
   get scale() {
@@ -166,6 +198,12 @@ export class ResolutionState {
 
   isUser() {
     return this.#user;
+  }
+
+  // Whether the user has a choice at all, holding or outgrown (an outgrown
+  // one still caps the scale).
+  hasUserChoice() {
+    return this.#userScale !== null;
   }
 
   get dpr() {
@@ -191,16 +229,23 @@ export class ResolutionState {
   }
 
   // The canvas's layout size or the pixel ratio changed: the default is
-  // worked out again; a scale the user chose stays. An auto-tuner's scale is
-  // kept as its canvas pixels (scaleFor); a new pixel ratio forgets them.
+  // worked out again; a scale the user chose holds unless the canvas grew
+  // well past the size it was chosen at (USER_SCALE_GROWTH). An
+  // auto-tuner's scale is kept as its canvas pixels (scaleFor); a new pixel
+  // ratio forgets them.
   resized(nativeW, nativeH, dpr) {
     const ratio = Math.max(dpr, 1);
     if (ratio !== this.#dpr) this.#tunedPixels = null;
     this.#nativeW = Math.max(nativeW, 1);
     this.#nativeH = Math.max(nativeH, 1);
     this.#dpr = ratio;
-    if (!this.#user) {
-      this.#scale = this.#tunedPixels === null ? this.autoScale() : this.scaleFor(this.#tunedPixels);
+    this.#user = this.#userHolds();
+    if (this.#user) {
+      this.#scale = this.#userScale;
+    } else {
+      this.#scale = this.#lighter(
+        this.#tunedPixels === null ? this.autoScale() : this.scaleFor(this.#tunedPixels),
+      );
     }
   }
 
@@ -220,7 +265,7 @@ export class ResolutionState {
   // the scale applied, or null if nothing changed.
   setAutoScale(scale) {
     if (this.#user || !Number.isFinite(scale)) return null;
-    const ceiling = Math.min(this.#cap, this.#policy.maxScale);
+    const ceiling = this.#lighter(Math.min(this.#cap, this.#policy.maxScale));
     const next = Math.max(Math.min(scale, ceiling), this.#policy.minScale);
     this.#tunedPixels = this.#nativeW * this.#nativeH * next * next;
     if (Math.abs(next - this.#scale) < 1e-9) return null;
@@ -233,7 +278,7 @@ export class ResolutionState {
   clearAutoScale() {
     this.#tunedPixels = null;
     if (this.#user) return false;
-    const auto = this.autoScale();
+    const auto = this.#lighter(this.autoScale());
     const changed = Math.abs(auto - this.#scale) >= 1e-9;
     this.#scale = auto;
     return changed;
@@ -254,12 +299,28 @@ export class ResolutionState {
     return false;
   }
 
-  // The user moved the slider. Returns the new scale (what to store).
+  // The user moved the slider. Returns the new scale (what to store, with
+  // nativePixels).
   setPercent(pct) {
     this.#scale = clampScale(this.#policy, (pct || 100) / 100);
+    this.#userScale = this.#scale;
+    this.#userPixels = this.nativePixels;
     this.#user = true;
     this.#tunedPixels = null;
     return this.#scale;
+  }
+
+  // Back to the default (the Auto button): forgets the user's scale and any
+  // auto-tuner's. Returns whether the scale changed.
+  useAuto() {
+    this.#userScale = null;
+    this.#userPixels = null;
+    this.#user = false;
+    this.#tunedPixels = null;
+    const auto = this.autoScale();
+    const changed = Math.abs(auto - this.#scale) >= 1e-9;
+    this.#scale = auto;
+    return changed;
   }
 }
 
@@ -329,6 +390,7 @@ export class Settings {
   #compiling;
   #compilingLine;
   #resLabel;
+  #resAuto;
   #resSlider;
   #aaSelect;
 
@@ -362,6 +424,10 @@ export class Settings {
     const rect = canvas.getBoundingClientRect();
     const dpr = Math.max(window.devicePixelRatio || 1, 1);
     const stored = parseStoredScale(policy, storageGet(`${prefix}res_scale`));
+    // The canvas's native pixels when the stored scale was chosen: it holds
+    // while the canvas is not much bigger (one stored before 0.1.5 has none,
+    // and holds nowhere: such a load starts from the default).
+    const storedPixels = Number.parseFloat(storageGet(`${prefix}res_pixels`) ?? '');
     // The software GPU is known already (the probe came with the options):
     // the state starts from a desktop's ceiling and takes the report like a
     // late one, so it logs the same line.
@@ -372,6 +438,7 @@ export class Settings {
       dpr,
       { coarse: this.#device.coarse, software: false },
       stored,
+      storedPixels,
     );
     if (options.gpu) this.#gpuInfo(options.gpu, false);
 
@@ -386,7 +453,7 @@ export class Settings {
     // quality was visibly traded for frame rate: say so once the scene is on
     // screen. That is every such load, until the user makes their own
     // choices in Settings, which are stored and replace the defaults.
-    this.#showQualityNotice = this.#device.coarse && (stored === null || !storedAaValid);
+    this.#showQualityNotice = this.#device.coarse && (!this.#resolution.isUser() || !storedAaValid);
 
     this.#build(container);
   }
@@ -471,8 +538,17 @@ export class Settings {
     this.#resSlider.addEventListener('input', () => {
       const scale = this.#resolution.setPercent(Number.parseFloat(this.#resSlider.value));
       storageSet(`${this.#prefix}res_scale`, scale.toFixed(2));
+      storageSet(`${this.#prefix}res_pixels`, String(Math.round(this.#resolution.nativePixels)));
       this.#showScale();
       this.#onResize(this.backing());
+    });
+    this.#resAuto.addEventListener('click', () => {
+      storageRemove(`${this.#prefix}res_scale`);
+      storageRemove(`${this.#prefix}res_pixels`);
+      const changed = this.#resolution.useAuto();
+      this.#showScale();
+      if (changed) this.#onResize(this.backing());
+      this.#resSlider.focus();
     });
 
     this.#aaSelect.value = this.#aa;
@@ -581,7 +657,12 @@ export class Settings {
       step: String(Math.max(Math.round(policy.step * 100), 1)),
     });
     this.#resSlider.setAttribute('aria-label', 'render resolution');
-    resRow.append(this.#resLabel, this.#resSlider);
+    // Pressed while the resolution is wholly automatic; with a user choice
+    // (holding, or outgrown and still capping it), a press goes back to it.
+    this.#resAuto = el('button', 'settings-auto', 'Auto');
+    this.#resAuto.type = 'button';
+    this.#resAuto.title = 'Pick the resolution for this screen automatically';
+    resRow.append(this.#resLabel, this.#resAuto, this.#resSlider);
     card.append(resRow);
 
     const aaRow = el('div', 'settings-row');
@@ -665,6 +746,7 @@ export class Settings {
     const pct = this.#resolution.percent();
     this.#resSlider.value = String(pct);
     this.#resLabel.textContent = `Resolution — ${pct}%`;
+    this.#resAuto.setAttribute('aria-pressed', String(!this.#resolution.hasUserChoice()));
   }
 
   #showMode() {
