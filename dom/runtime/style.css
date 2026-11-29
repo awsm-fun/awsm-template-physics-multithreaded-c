@@ -275,9 +275,10 @@ body {
   font-weight: 700;
 }
 
-/* The three bottom buttons share one pill look. */
+/* The bottom buttons share one pill look. */
 .stats-btn,
 .settings-btn,
+.fullscreen-btn,
 .about-btn {
   position: fixed;
   bottom: 18px;
@@ -298,6 +299,7 @@ body {
 
 .stats-btn:hover,
 .settings-btn:hover,
+.fullscreen-btn:hover,
 .about-btn:hover {
   background: rgba(20, 30, 48, 0.75);
   border-color: rgba(127, 209, 255, 0.45);
@@ -314,11 +316,60 @@ body {
   color: #e8edf7;
 }
 
-/* ── Settings button (bottom right) and the modals that share its look ── */
+/* ── Bottom right: Fullscreen and Settings, and the modals that share their
+   look ── */
 
-.settings-btn {
+.corner-btns {
+  position: fixed;
   right: 16px;
+  bottom: 18px;
   z-index: 5;
+  display: flex;
+  gap: 8px;
+}
+
+.corner-btns > button {
+  position: static;
+}
+
+/* The same pill, square around its icon. runtime/kit/fullscreen.js sets
+   aria-pressed while fullscreen: brackets out to enter, in to leave. */
+.fullscreen-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 11px;
+}
+
+.fullscreen-btn svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.fullscreen-btn[aria-pressed='true'] .fs-enter,
+.fullscreen-btn:not([aria-pressed='true']) .fs-leave {
+  display: none;
+}
+
+/* Fullscreen is where the GPU should go to the scene: a backdrop-filter over
+   the live canvas re-reads it every frame, so the frosted pills and panel
+   turn plain there. (The kit makes the whole page fullscreen, so :root is
+   the fullscreen element.) */
+:root:fullscreen .stats,
+:root:fullscreen .stats-btn,
+:root:fullscreen .settings-btn,
+:root:fullscreen .fullscreen-btn,
+:root:fullscreen .about-btn {
+  backdrop-filter: none;
+}
+
+/* The panel's text sits over the scene: without the blur, more opacity. */
+:root:fullscreen .stats {
+  background: rgba(10, 14, 22, 0.94);
 }
 
 .settings-overlay {

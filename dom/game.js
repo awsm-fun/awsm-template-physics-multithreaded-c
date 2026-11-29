@@ -44,7 +44,7 @@ export const KEY_CODES = {
 export const HUD_CONTROLS =
   'W/A/S/D or arrows: roll · Space: jump · click: drop a ball\n' +
   'right-drag: orbit · wheel: zoom\n' +
-  'Enter: clear the dropped balls · R: reload the scene\n' +
+  'Enter: clear the dropped balls · R: reload the scene · F: fullscreen\n' +
   'touch: swipe to fling the ball · tap to drop';
 
 // The HUD's status line once the scene is on screen.

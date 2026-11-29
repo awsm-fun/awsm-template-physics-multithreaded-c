@@ -55,12 +55,18 @@ import { installAbout } from './about.js';
 import { fatal, loadingDone, loadingLog, loadingStart } from './loading.js';
 import { Settings, resetSettingsIfAsked } from './kit/settings.js';
 import { installStats } from './kit/stats.js';
+import { installFullscreen } from './kit/fullscreen.js';
 
 const canvas = document.getElementById('view');
 const uiLayer = document.getElementById('ui');
 const hud = document.getElementById('hud');
 const errorPanel = document.getElementById('error');
 const errorText = document.getElementById('error-text');
+
+// The bottom-right Fullscreen button and F: the browser's real fullscreen of
+// the whole page (canvas and HUD); the canvas follows through Settings'
+// resize observer. See the kit's js/fullscreen.js.
+installFullscreen({ button: document.getElementById('fullscreen-btn') });
 
 // ── HUD ───────────────────────────────────────────────────────────────────
 //

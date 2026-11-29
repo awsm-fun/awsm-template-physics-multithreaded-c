@@ -32,7 +32,25 @@
       <!-- Outside the canvas, so pressing them never reaches the game. -->
       <button class="stats-btn" id="stats-btn" type="button">Stats</button>
       <button class="about-btn" id="about-btn" type="button">About</button>
-      <button class="settings-btn" id="settings-btn" type="button">Settings</button>
+      <!-- Bottom right, side by side: Fullscreen (wired by runtime/kit/fullscreen.js,
+           which hides it where the page cannot go fullscreen) and Settings. -->
+      <div class="corner-btns">
+        <button
+          class="fullscreen-btn"
+          id="fullscreen-btn"
+          type="button"
+          aria-label="Fullscreen"
+          title="Fullscreen (F)"
+        >
+          <svg class="fs-enter" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6" />
+          </svg>
+          <svg class="fs-leave" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 3v6H3M21 9h-6V3M15 21v-6h6M3 15h6v6" />
+          </svg>
+        </button>
+        <button class="settings-btn" id="settings-btn" type="button">Settings</button>
+      </div>
 
       <!-- The About modal: what the demo is (About) and what the Stats panel's
            numbers mean (Stats). The tabs are wired up in runtime/about.js. -->
@@ -113,6 +131,10 @@
               <tr>
                 <th>Right-drag, wheel</th>
                 <td>orbit and zoom the camera</td>
+              </tr>
+              <tr>
+                <th>F</th>
+                <td>fullscreen (Esc leaves it)</td>
               </tr>
             </table>
             <p>Sound starts on your first key or click.</p>
