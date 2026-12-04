@@ -95,9 +95,14 @@ anti-aliasing (Off, SMAA, 4× MSAA, TAA, or TAA upscaling from 67%, 58% or 50%
 of the width and height). TAA is the default on a desktop. The resolution
 starts at native, held to a budget of 2.8 million pixels (so a big high-DPI
 window starts below 100%); touch devices and software GPUs start lower, and
-with anti-aliasing off. Choices are remembered in `localStorage` and always
-win; `?reset` in the URL forgets them, and `?aa=<mode>` (`taa-quality`,
-`msaa`, …) tries a mode for one visit. The Settings and the Stats panel are
+with anti-aliasing off. From there the kit's auto-tuner
+(`dom/runtime/kit/tune.js`) follows the GPU from the stats reports, aiming at
+60 fps with headroom: under TAA it moves TAA's render scale first (the kit's
+`taa-scale` message), and on a ~1x display it may raise the canvas above 100%
+(supersampling) as far as the GPU has time for. Choices are remembered in
+`localStorage`, always win and are never tuned (the Auto button forgets them
+and tunes again); `?reset` in the URL forgets them, and `?aa=<mode>`
+(`taa-quality`, `msaa`, …) tries a mode for one visit. The Settings and the Stats panel are
 [awsm-renderer-kit](https://github.com/awsm-fun/awsm-renderer-kit)'s, shared
 by every awsm-renderer app: its Rust crates in the renderer, and its JS twins
 in `dom/runtime/kit/` (synced copies; update them with the kit's
@@ -209,7 +214,8 @@ setting up Linux; other browsers with WebGPU have not been tried.
 the renderer, the app worker sends the page its memory and the block's address,
 and the page forwards both to the renderer (`attach`). After that it carries
 only rare messages: a new canvas size (`resize`, also how the resolution
-setting is applied), an anti-aliasing change (`anti-alias`), and the
+setting and the auto-tuner are applied), an anti-aliasing change (`anti-alias`),
+the auto-tuner's TAA render scale (`taa-scale`), and the
 renderer's progress back while it recompiles for one or loads the scene again
 (`loading`, `progress`, `ready`). The stats panel is the one regular
 exception: the render worker posts it a report about once a second

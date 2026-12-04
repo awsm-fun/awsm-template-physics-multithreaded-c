@@ -23,9 +23,9 @@ crate-type = ["cdylib"]
 #   awsm-renderer-scene-loader `load_scene_for_player` and the `ParticleDriver`
 #                              that runs its emitters; `http` adds the
 #                              ready-made asset source that fetches bundle files
-awsm-renderer = "0.46.0"
-awsm-renderer-scene = "0.46.0"
-awsm-renderer-scene-loader = { version = "0.46.0", features = ["http"] }
+awsm-renderer = "0.46.11"
+awsm-renderer-scene = "0.46.11"
+awsm-renderer-scene-loader = { version = "0.46.11", features = ["http"] }
 
 # ── Settings and stats, shared by every awsm-renderer app ───────────────────
 #   awsm-renderer-settings  the anti-aliasing modes (with TAA), applying one,
@@ -33,8 +33,8 @@ awsm-renderer-scene-loader = { version = "0.46.0", features = ["http"] }
 #   awsm-renderer-stats     the stats panel's numbers: frame windows,
 #                           smoothing, renderer CPU and GPU timings, the report
 # The page side is the kit's JS twins, synced into dom/runtime/kit/.
-awsm-renderer-settings = { git = "https://github.com/awsm-fun/awsm-renderer-kit", tag = "v0.1.5", features = ["renderer", "scene"] }
-awsm-renderer-stats = { git = "https://github.com/awsm-fun/awsm-renderer-kit", tag = "v0.1.5", features = ["renderer"] }
+awsm-renderer-settings = { git = "https://github.com/awsm-fun/awsm-renderer-kit", tag = "v0.1.8", features = ["renderer", "scene"] }
+awsm-renderer-stats = { git = "https://github.com/awsm-fun/awsm-renderer-kit", tag = "v0.1.8", features = ["renderer"] }
 
 # glam types cross the renderer's API, so this must be the renderer's version.
 glam = "0.32"

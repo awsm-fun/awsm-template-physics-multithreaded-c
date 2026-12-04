@@ -440,9 +440,9 @@ body {
   accent-color: #7fd1ff;
 }
 
-/* The Auto button beside the slider (awsm-renderer-kit 0.1.5): lit
-   (aria-pressed) while the resolution is automatic; after a slider drag, a
-   press goes back to it. */
+/* The Auto button beside the slider (awsm-renderer-kit): lit (aria-pressed)
+   while the resolution is automatic; a press, lit or not, forgets a slider
+   choice and re-tunes from scratch (0.1.8). */
 .settings-auto {
   margin-left: auto;
   font: inherit;
@@ -464,7 +464,6 @@ body {
   color: #7fd1ff;
   border-color: rgba(127, 209, 255, 0.6);
   background: rgba(127, 209, 255, 0.12);
-  cursor: default;
 }
 
 .settings-row .settings-label {

@@ -13,10 +13,10 @@
 //     { type: 'resize', width, height }                     →  resize(...)
 //     { type: 'attach', memory, bridgePtr }                 →  attach(...)
 //     { type: 'detach' }                                    →  detach()
-//     { type: 'anti-alias', mode }, { type: 'stats-view', … },
-//     { type: 'stats-page', … }                             →  kit(message)
+//     { type: 'anti-alias', mode }, { type: 'taa-scale', scale },
+//     { type: 'stats-view', … }, { type: 'stats-page', … }  →  kit(message)
 //
-// The last three are awsm-renderer-kit's (Settings and the stats panel),
+// The last four are awsm-renderer-kit's (Settings and the stats panel),
 // passed on whole. Messages back to the page (`settings-options`, `loading`,
 // `progress`, `ready`, `aa-compile-start`, `aa-compile-progress`,
 // `aa-compile-done`, `stats`, `error`) are posted by the Rust code itself;
@@ -51,6 +51,7 @@ function deliver(message) {
                 resize(message.width, message.height);
                 break;
             case 'anti-alias':
+            case 'taa-scale':
             case 'stats-view':
             case 'stats-page':
                 kit(message);

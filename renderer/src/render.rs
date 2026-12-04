@@ -25,8 +25,8 @@ use awsm_renderer::web_global;
 use awsm_renderer::{AwsmRenderer, AwsmRendererBuilder, RendererLoadingPhase};
 use awsm_renderer_scene_loader::basis::{configure, BasisWorkerConfig};
 use awsm_renderer_settings::{
-    apply_anti_aliasing, post_to_page, probe_gpu, AaMode, SettingsConfig, SettingsOptions,
-    SettingsToPage, SettingsToWorker,
+    apply_anti_aliasing, apply_taa_scale, post_to_page, probe_gpu, AaMode, SettingsConfig,
+    SettingsOptions, SettingsToPage, SettingsToWorker,
 };
 use awsm_renderer_stats::{
     post_report, stats_logging, FrameInput, RendererTimings, StatsCollector, StatsToWorker,
@@ -64,6 +64,9 @@ struct State {
     pending_attach: Option<AttachRequest>,
     /// The latest anti-aliasing change that has not been applied yet.
     pending_anti_alias: Option<AaMode>,
+    /// The latest TAA render scale the page's auto-tuner asked for
+    /// (`taa-scale`), not applied yet.
+    pending_taa_scale: Option<f32>,
     /// Set while a [`Job`] is running. `app` is `None` for that time: the job
     /// owns the renderer across its awaits.
     busy: bool,
@@ -202,15 +205,24 @@ pub fn resize(width: u32, height: u32) {
 
 /// The kit's messages from the page: `anti-alias` (the page's Settings
 /// changed the mode; applied by the next frame, or once start-up has
-/// finished, and a newer change replaces one not applied yet), and the stats
-/// panel's `stats-view` and `stats-page`. Anything else is reported.
+/// finished, and a newer change replaces one not applied yet), `taa-scale`
+/// (the kit's auto-tuner moves TAA's internal render scale: no pipeline
+/// compiles and TAA keeps its history; applied by the next frame, ignored
+/// without TAA), and the stats panel's `stats-view` and `stats-page`.
+/// Anything else is reported.
 pub fn kit_message(message: JsValue) {
     if let Some(parsed) = SettingsToWorker::from_js(&message) {
         match parsed {
-            Ok(SettingsToWorker::AntiAlias { mode }) => {
-                STATE.with(|state| state.borrow_mut().pending_anti_alias = Some(mode));
-            }
+            Ok(SettingsToWorker::AntiAlias { mode }) => STATE.with(|state| {
+                let mut state = state.borrow_mut();
+                state.pending_anti_alias = Some(mode);
+                // The new mode brings its own render scale.
+                state.pending_taa_scale = None;
+            }),
             Ok(SettingsToWorker::Resize { width, height }) => resize(width, height),
+            Ok(SettingsToWorker::TaaScale { scale }) => {
+                STATE.with(|state| state.borrow_mut().pending_taa_scale = Some(scale));
+            }
             Err(err) => page::post_error(&format!("a settings message did not parse: {err}")),
         }
     } else if let Some(parsed) = StatsToWorker::from_js(&message) {
@@ -270,10 +282,21 @@ fn on_frame(frame_ms: f64) {
             app,
             pending_attach,
             pending_anti_alias,
+            pending_taa_scale,
             busy,
             ..
         } = &mut *state;
         let running = app.as_mut()?;
+        // The auto-tuner's TAA render scale: a live value, no job.
+        if pending_anti_alias.is_none() {
+            if let Some(scale) = pending_taa_scale.take() {
+                match apply_taa_scale(&mut running.renderer, scale) {
+                    Ok(Some(applied)) => tracing::info!("auto-tune: TAA render scale {applied:.2}"),
+                    Ok(None) => {}
+                    Err(err) => tracing::warn!("auto-tune: {err}"),
+                }
+            }
+        }
         // An anti-aliasing change is applied instead of drawing a frame; a
         // scene reload is something the app asks for during one.
         let job = match pending_anti_alias.take() {

@@ -1,4 +1,4 @@
-// awsm-renderer-kit v0.1.5: js/stats.js, copied by the kit's scripts/sync-js.sh.
+// awsm-renderer-kit v0.1.8: js/stats.js, copied by the kit's scripts/sync-js.sh.
 // Do not edit this copy: change the kit, then sync again.
 //
 // stats.js — the stats panel and the button that shows and hides it: the JS
@@ -180,6 +180,7 @@ export function installStats({
       next.budget,
       next.display,
       next.gpu,
+      next.passes, // per-pass call counts (kit 0.1.7; absent from older workers)
       next.renderer,
       ...(next.app ?? []),
       ...appSections(next),
