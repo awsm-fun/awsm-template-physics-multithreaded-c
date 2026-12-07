@@ -274,7 +274,12 @@ function main() {
     // also feed the resolution auto-tuner, about once a second).
     if (settings?.handleMessage(msg)) return;
     if (stats.handleMessage(msg)) {
-      tuner?.report(msg);
+      // `true`: any moment may resize the canvas (the scene is one long
+      // sandbox, with no menu or pause to wait for). Left out, the kit waits
+      // for 3 s without input and nothing held (0.1.9's default). A game
+      // with a menu passes its own moments and context, e.g.
+      // `tuner.report(msg, inMenu, inMenu ? 'menu' : 'play')`.
+      tuner?.report(msg, true);
       return;
     }
     switch (msg?.type) {
@@ -333,7 +338,10 @@ function main() {
     // under TAA moves TAA's render scale (`taa-scale`) before the canvas. On
     // a ~1x display it may raise the canvas above native as far as the GPU
     // has time for. The Settings tell it about resizes, the slider, mode
-    // changes and the Auto button.
+    // changes and the Auto button. With no `onStruggling` / `onAdvice`
+    // hooks it shows the kit's own banner (kit/tune-banner.js, styled as
+    // `.tune-banner` in style.css) when it runs out of levers, or when frames
+    // are missed at a resolution the user chose; `banner: false` silences it.
     tuner = new Tuner({ settings, post: (msg) => renderer.postMessage(msg), log: (line) => console.info(`[tune] ${line}`) });
     settings.start({
       openButton: document.getElementById('settings-btn'),

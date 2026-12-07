@@ -99,7 +99,11 @@ with anti-aliasing off. From there the kit's auto-tuner
 (`dom/runtime/kit/tune.js`) follows the GPU from the stats reports, aiming at
 60 fps with headroom: under TAA it moves TAA's render scale first (the kit's
 `taa-scale` message), and on a ~1x display it may raise the canvas above 100%
-(supersampling) as far as the GPU has time for. Choices are remembered in
+(supersampling) as far as the GPU has time for. It lowers only for missed
+frames, ignores the first seconds of warm-up, and remembers where it settled
+per display for the next visit. If it runs out of levers, or frames are missed
+at a resolution you chose, a small banner (the kit's, styled in
+`dom/runtime/style.css`) says so after a few seconds without input. Choices are remembered in
 `localStorage`, always win and are never tuned (the Auto button forgets them
 and tunes again); `?reset` in the URL forgets them, and `?aa=<mode>`
 (`taa-quality`, `msaa`, …) tries a mode for one visit. The Settings and the Stats panel are
