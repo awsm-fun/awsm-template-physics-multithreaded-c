@@ -11,6 +11,7 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  BINARYEN_VERSION: "123"
 
 jobs:
   check:
@@ -41,6 +42,12 @@ jobs:
       - name: Install Ninja
         run: sudo apt-get update && sudo apt-get install -y ninja-build
 
+      # For the checks in tools/ (they read zstd files, which node 22.15 brought).
+      - name: Install Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
       - name: Install Task
         uses: arduino/setup-task@v2
         with:
@@ -65,3 +72,70 @@ jobs:
         env:
           CC: clang
           CXX: clang++
+
+  # What deploy.yml does on `main`, so that it can't break there first.
+  build:
+    name: build
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      # app/vendored/box3d is a git submodule.
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+
+      - name: Install Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Install Emscripten
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: latest
+
+      # A prebuilt binary of the wasm-bindgen CLI, at the version in Cargo.lock:
+      # the CLI refuses wasm built against any other.
+      - name: Read the wasm-bindgen version
+        run: |
+          version=$(sed -n '/^name = "wasm-bindgen"$/{n;s/^version = "\(.*\)"$/\1/p;}' renderer/Cargo.lock)
+          echo "WASM_BINDGEN_VERSION=$version" >> "$GITHUB_ENV"
+      - name: Install wasm-bindgen
+        uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen-cli@${{ env.WASM_BINDGEN_VERSION }}
+
+      # wasm-opt, from a pinned Binaryen release: the feature flags the tasks
+      # pass (taskfile/renderer.yml) need a recent one. Added to PATH after
+      # Emscripten so it is found before any older copy.
+      - name: Install Binaryen (wasm-opt)
+        run: |
+          curl -sSfL "https://github.com/WebAssembly/binaryen/releases/download/version_${BINARYEN_VERSION}/binaryen-version_${BINARYEN_VERSION}-x86_64-linux.tar.gz" \
+            | tar xz -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/binaryen-version_${BINARYEN_VERSION}/bin" >> "$GITHUB_PATH"
+
+      - name: Install Ninja
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+
+      # For the checks in tools/ (they read zstd files, which node 22.15 brought).
+      - name: Install Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - name: Install Task
+        uses: arduino/setup-task@v2
+        with:
+          version: 3.x
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            renderer
+            audio
+          cache-on-failure: true
+
+      - name: Build
+        run: task build

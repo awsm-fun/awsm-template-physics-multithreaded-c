@@ -74,7 +74,7 @@ use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::JsFuture;
 
 /// The tabletop's world half-extents in x and z, kept in sync by hand with the
-/// scene's `Tabletop_Collider` (`media/bundle/scene.toml`: centred on the
+/// scene's `Tabletop_Collider` (`media/live/bundle/scene.toml`: centred on the
 /// origin, `half_extents = [3.0, 0.1, 2.0]`). Source positions are clamped to
 /// these so a stray body cannot drag its sound off the stage.
 const TABLE_HALF_X: f32 = 3.0;

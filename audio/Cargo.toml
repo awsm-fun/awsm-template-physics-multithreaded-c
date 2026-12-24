@@ -1,4 +1,4 @@
-# The page's sound: plays the awsm-audio project in media/audio/ and turns the
+# The page's sound: plays the awsm-audio project in media/live/audio/ and turns the
 # app's cues (rolling, impacts, camera heading) into live WebAudio changes.
 #
 # WebAudio exists only on the main thread, so unlike the renderer this module

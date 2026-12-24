@@ -16,7 +16,7 @@
 
 void game_headless_scene(bridge_header *bridge, bool used) {
     headless_scene_begin(bridge, used);
-    // The colliders of media/bundle/scene.toml, in world space.
+    // The colliders of media/live/bundle/scene.toml, in world space.
     headless_collider(bridge, "Tabletop_Collider", "Table", BRIDGE_SHAPE_BOX,
                       (const float[3]){3.0f, 0.1f, 2.0f}, (const float[3]){0.0f, -0.1f, 0.0f});
     headless_collider(bridge, "Wall_South_Collider", "Table", BRIDGE_SHAPE_BOX,
