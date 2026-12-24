@@ -1,4 +1,4 @@
-// awsm-renderer-kit v0.1.12: js/tune-banner.js, copied by the kit's scripts/sync-js.sh.
+// awsm-renderer-kit v0.1.13: js/tune-banner.js, copied by the kit's scripts/sync-js.sh.
 // Do not edit this copy: change the kit, then sync again.
 //
 // tune-banner.js — the auto-tuner's default word to the player (0.1.9): a
