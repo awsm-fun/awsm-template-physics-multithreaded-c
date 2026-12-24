@@ -1,4 +1,4 @@
-// awsm-renderer-kit v0.1.11: js/tune.js, copied by the kit's scripts/sync-js.sh.
+// awsm-renderer-kit v0.1.12: js/tune.js, copied by the kit's scripts/sync-js.sh.
 // Do not edit this copy: change the kit, then sync again.
 //
 // tune.js — the resolution auto-tuner: the JS twin of the
