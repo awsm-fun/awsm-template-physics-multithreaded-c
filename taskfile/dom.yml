@@ -12,6 +12,7 @@ tasks:
     cmds:
       - mkdir -p dist
       - cp -R dom/. dist/
+      - rm -rf dist/test
       # Shim for static hosts that cannot send the COOP/COEP headers
       # (e.g. GitHub Pages): copy it next to the page and swap the marker
       # comment in index.html for its <script> tag. It must run before
@@ -26,15 +27,17 @@ tasks:
       - touch dist/dom.stamp
 
   check:
-    desc: Syntax-check the page's JavaScript (it has no build step, so nothing else would before a browser does)
+    desc: Syntax-check the page's and the workers' JavaScript (it has no build step, so nothing else would before a browser does), and run its tests
     dir: '{{.ROOT_DIR}}'
     cmds:
       # As modules: checked as plain scripts, node gives up at the first
       # `import` without looking at the rest of the file.
       - |
-        for file in dom/*.js dom/runtime/*.js dom/runtime/kit/*.js; do
+        for file in dom/*.js dom/runtime/*.js dom/runtime/kit/*.js renderer/web/*.js app/web/*.js; do
           node --input-type=module --check < "$file" || { echo "dom:check: syntax error in $file"; exit 1; }
         done
+      # The page's logic tests (dom/test/).
+      - node --test dom/test/*.test.mjs
       - task: kit-check
 
   kit-check:

@@ -258,6 +258,7 @@ renderer/             the Rust crate (cdylib), built with cargo + wasm-bindgen +
   src/bridge.rs       the renderer's mirror of bridge.h
   src/render.rs       start-up, frame loop, attach / detach
   src/scene.rs        loads the scene bundle, reports colliders, indexes drivable nodes
+  src/early.rs        takes the scene files web/early.js began downloading before the wasm ran
   src/slots.rs        what each pose slot drives (bind / spawn / despawn)
   src/stats.rs        the stats panel's phases, the app's and Box3D's groups
   web/worker.js       the worker script that loads the wasm-bindgen output
@@ -359,6 +360,7 @@ Run `task` (or `task --list`) for this list.
 | `task build` | Release build of everything into a fresh `dist/`, deployable to any static host as it is (`COI=0` leaves out the header shim) |
 | `task serve` | Release build, then serve it (no watching) |
 | `task test` | Build and run the native app tests (debug, AddressSanitizer + UBSan), including the check that the Rust and JS mirrors of `bridge.h` match it |
+| `task editors` | Run the servers that connect Claude Code to [scene.awsm.fun](https://scene.awsm.fun) and [audio.awsm.fun](https://audio.awsm.fun) (`.mcp.json` points at them) |
 | `task check` | Everything CI runs: clean configure, build and test of the app (native debug, native release, wasm), the renderer and audio checks, and a syntax check of the page's JavaScript |
 | `task fmt` | Format the C and Rust sources |
 | `task clean` | Delete all build output (`dist/`, `app/build/`, the Rust `target/` directories) |

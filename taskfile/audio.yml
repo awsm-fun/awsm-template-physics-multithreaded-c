@@ -101,6 +101,7 @@ tasks:
       # audio/target; pin it there even if the caller redirects cargo's
       # target directory globally.
       - >-
+        RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$HOME=home"
         CARGO_TARGET_DIR="{{.AUDIO_SRC}}/target"
         cargo {{.ARGS}}
 
