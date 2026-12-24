@@ -74,7 +74,7 @@ tasks:
         need cmake        "brew install cmake"
         need ninja        "brew install ninja"
         need emcc         "brew install emscripten   (or emsdk: https://emscripten.org)"
-        need node         "brew install node         (18 or newer)"
+        need node         "brew install node         (22.15 or newer)"
         need watchexec    "brew install watchexec"
         need cargo        "install Rust: https://rustup.rs"
         # The CLI must be exactly the version of the crate in Cargo.lock.
@@ -94,6 +94,8 @@ tasks:
           echo "Install the missing tools above, then run: task setup"
           exit 1
         fi
+      # The check that keeps private details out of a push (.githooks/pre-push).
+      - git config core.hooksPath .githooks
       - task: app:setup
 
   build:
@@ -108,6 +110,9 @@ tasks:
       # The release build includes the COOP/COEP shim unless COI=0 (see `vars`).
       - task: dom:build
         vars: { COI: '{{if eq .COI "0"}}0{{else}}1{{end}}' }
+      # Everything in dist/ is about to be public.
+      - test -f dist/bundle/scene.toml
+      - node tools/check-public.mjs --folder dist
 
   dev:
     desc: 'Build, serve at http://127.0.0.1:{{.PORT}}, and on every save rebuild just the part that changed (app/ hot-swaps; the rest reloads the page)'
@@ -143,12 +148,35 @@ tasks:
       - task: app:test
 
   check:
-    desc: 'Everything CI runs: clean configure+build+test of the app (debug, release, wasm) the renderer and audio checks, and a syntax check of the page'
+    desc: 'Everything CI runs: nothing private and no wrong names in what is tracked, clean configure+build+test of the app (debug, release, wasm) the renderer and audio checks, and a syntax check of the page'
     cmds:
+      - task: public:check
+      - task: claude:check
       - task: app:check
       - task: renderer:check
       - task: audio:check
       - task: dom:check
+
+  public:check:
+    desc: Check that no tracked file holds a secret, a home folder path or anything else about this computer
+    cmds:
+      - node --test tools/check-public.test.mjs
+      - node tools/check-public.mjs
+
+  claude:check:
+    desc: Check that every agent, skill, command and path that CLAUDE.md and .claude/ name exists
+    cmds:
+      - node tools/check-claude.mjs
+
+  art:doctor:
+    desc: Say which of the 3D art tools work on this computer (docs/art-team.md)
+    cmds:
+      - python3 tools/art/art.py doctor
+
+  art:smoke:
+    desc: Try the 3D art tools on a small test subject, in a temporary folder (needs Blender)
+    cmds:
+      - python3 tools/art/art.py smoke
 
   editors:
     desc: Run the servers that connect Claude Code to the scene and audio editors (start this before Claude Code; Ctrl-C stops both)

@@ -3,18 +3,47 @@ dist/
 app/build/
 renderer/target/
 audio/target/
+node_modules/
+.wrangler/
 
-# Task's checksum cache (taskfile/media.yml uses `sources`)
+# Task's checksum cache
 .task/
 
 # Editor / OS
 .cache/
+.idea/
+.vscode/
 .DS_Store
 
 # Stray native artifacts
 *.o
 *.dSYM/
 
-# Local tooling
-.claude/
+# Secrets: only the template is tracked
 .env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+
+# Working notes of whoever (or whatever) is working here
+/notes/
+
+# Claude Code: the shared setup is tracked, everything else in there is local
+.claude/*
+!.claude/settings.json
+!.claude/agents/
+!.claude/hooks/
+!.claude/skills/
+
+# media/live is what the app loads: tracked, so that a fresh clone runs and gets
+# published. media/original is what it is made from: Blender files, textures,
+# renders, backups. Too big for git, but for the editors' own projects.
+# When media/live outgrows git too, see "Media" in the README.
+/media/original/*
+!/media/original/scene/
+!/media/original/audio/
+/media/original/audio/renders/
+
+# Python leaves these beside its scripts, with folder paths inside.
+__pycache__/

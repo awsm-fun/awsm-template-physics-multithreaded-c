@@ -14,7 +14,7 @@
 # every save) and `release` (what `task build` ships).
 #
 # The audio PROJECT (sounds, worklet modules) is data, not code: it lives in
-# media/audio/ and `task media:build` copies it to dist/audio-project/.
+# media/live/audio/ and `task media:build` copies it to dist/audio-project/.
 version: "3"
 
 vars:

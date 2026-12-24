@@ -59,7 +59,7 @@ void headless_drain(bridge_header *bridge, headless_outbox *outbox);
 // ═══ Your game provides (app/src/game/headless.c) ══════════════════════════
 
 // Describes your scene the way the renderer would after loading
-// media/bundle/ (with headless_scene_begin, headless_collider,
+// media/live/bundle/ (with headless_scene_begin, headless_collider,
 // headless_scene_ready): the native runs and the tests never load the bundle.
 void game_headless_scene(bridge_header *bridge, bool used);
 
