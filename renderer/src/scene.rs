@@ -18,12 +18,12 @@ use awsm_renderer::meshes::MeshKey;
 use awsm_renderer::transforms::{Transform, TransformKey};
 use awsm_renderer::AwsmRenderer;
 use awsm_renderer_scene::{ColliderShape, EditorNode, NodeId, NodeKind, Trs};
-use awsm_renderer_scene_loader::assets::HttpAssets;
 use awsm_renderer_scene_loader::{load_scene_for_player, LoadedScene, ParticleDriver};
 use awsm_renderer_settings::scene_anti_aliasing;
 use glam::{Mat4, Quat, Vec3};
 
 use crate::bridge::{bridge_hash, Collider, Shape};
+use crate::early::{self, EarlyAssets};
 use crate::page;
 
 /// Everything about the loaded scene that the bridge talks about. The default
@@ -121,7 +121,7 @@ pub async fn load(renderer: &mut AwsmRenderer, base_url: &str) -> Result<SceneIn
 
     // The loader asks for bundle-relative paths (`assets/<id>.png`, …) and
     // this fetches them from next to `scene.toml`.
-    let assets = HttpAssets::new(bundle_url);
+    let assets = EarlyAssets::new(bundle_url);
     // Several load phases report the same counts back to back; only pass on
     // lines that changed, and skip empty phases.
     let mut last_line = String::new();
@@ -172,6 +172,14 @@ pub async fn load(renderer: &mut AwsmRenderer, base_url: &str) -> Result<SceneIn
 }
 
 async fn fetch_scene(url: &str) -> Result<awsm_renderer_scene::Scene, String> {
+    // Started by the worker's script when the worker started (crate::early),
+    // revalidated as below.
+    if let Some(bytes) = early::take(url).await {
+        let text =
+            String::from_utf8(bytes).map_err(|err| format!("could not read {url}: {err}"))?;
+        return awsm_renderer_scene::scene_from_toml(&text)
+            .map_err(|err| format!("could not parse {url}: {err}"));
+    }
     // `NoCache` still uses the HTTP cache but revalidates first, so a
     // re-exported scene is picked up by a plain page reload.
     let response = gloo_net::http::Request::get(url)

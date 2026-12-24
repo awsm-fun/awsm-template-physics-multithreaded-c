@@ -307,6 +307,15 @@ function main() {
       case 'error':
         showError('renderer', msg.message);
         break;
+      // The WebGPU device is gone (a driver reset, say) and drawing has
+      // stopped; only a reload brings it back.
+      case 'gpu-lost':
+        showError('renderer', `the GPU device was lost (${msg.reason}): reload the page`);
+        break;
+      // A packed scene's files as they arrive, in bytes (renderer/web/early.js).
+      // Nothing shows them here; a loading bar would start with this.
+      case 'download':
+        break;
       default:
         console.warn('[renderer] unexpected message', msg);
     }

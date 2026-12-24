@@ -18,6 +18,10 @@ version: '3'
 
 vars:
   PORT: '8000'
+  # The editors' MCP servers. scene.awsm.fun and audio.awsm.fun look for them on
+  # exactly these ports, and so does .mcp.json: change them only together.
+  PORT_MCP_SCENE: '9086'
+  PORT_MCP_AUDIO: '9171'
   # How the page follows an app rebuild in `task dev`: `swap` replaces just the
   # app worker (the renderer keeps its loaded scene); `page` reloads the page.
   RELOAD: swap
@@ -145,6 +149,30 @@ tasks:
       - task: renderer:check
       - task: audio:check
       - task: dom:check
+
+  editors:
+    desc: Run the servers that connect Claude Code to the scene and audio editors (start this before Claude Code; Ctrl-C stops both)
+    deps: [editors:scene, editors:audio]
+
+  editors:scene:
+    internal: true
+    preconditions:
+      - sh: command -v awsm-renderer-scene-mcp
+        msg: 'awsm-renderer-scene-mcp not found. Get it from https://github.com/awsm-fun/awsm-renderer/releases'
+    cmds:
+      - |
+        if nc -z 127.0.0.1 {{.PORT_MCP_SCENE}} 2>/dev/null; then echo "something already runs on port {{.PORT_MCP_SCENE}}: using it as the scene editor's server"
+        else awsm-renderer-scene-mcp --port {{.PORT_MCP_SCENE}}; fi
+
+  editors:audio:
+    internal: true
+    preconditions:
+      - sh: command -v awsm-audio-mcp
+        msg: 'awsm-audio-mcp not found. Get it from https://github.com/awsm-fun/awsm-audio/releases'
+    cmds:
+      - |
+        if nc -z 127.0.0.1 {{.PORT_MCP_AUDIO}} 2>/dev/null; then echo "something already runs on port {{.PORT_MCP_AUDIO}}: using it as the audio editor's server"
+        else awsm-audio-mcp --port {{.PORT_MCP_AUDIO}}; fi
 
   fmt:
     desc: Format the C and Rust sources

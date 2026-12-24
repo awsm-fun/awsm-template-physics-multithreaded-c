@@ -19,10 +19,49 @@
 // The last four are awsm-renderer-kit's (Settings and the stats panel),
 // passed on whole. Messages back to the page (`settings-options`, `loading`,
 // `progress`, `ready`, `aa-compile-start`, `aa-compile-progress`,
-// `aa-compile-done`, `stats`, `error`) are posted by the Rust code itself;
-// the only one sent from here is `error`.
+// `aa-compile-done`, `stats`, `gpu-lost`, `error`) are posted by the Rust code
+// itself; the ones sent from here are `error` and `download` (below).
+//
+// Start-up does not wait in line. The moment this script runs it starts, side
+// by side:
+//
+//   * the wasm module's download (compiled as it streams in), rather than
+//     after `renderer.js` has arrived and asked for it;
+//   * the scene bundle (early.js): `scene.toml`, then the pack files it lists
+//     (most of the bytes of a first visit), rather than after the module is
+//     compiled, the GPU device made and the core pipelines started. The Rust
+//     loader takes them from here (`takeEarlyAsset`, renderer/src/early.rs)
+//     instead of fetching them itself; anything not started here, or that
+//     failed here, it fetches as before. Their progress goes to the page as
+//     `{ type: 'download', loaded, total }` (bytes of the packs).
 
-import loadWasm, { init, resize, attach, detach, kit } from './renderer.js';
+const wasmResponse = fetch(new URL('renderer_bg.wasm', import.meta.url));
+wasmResponse.catch(() => {}); // reported once, by the instantiation below
+const bindings = import('./renderer.js');
+// Imported like this, not statically: a static import would hold back the wasm
+// download above by a round trip.
+const early = import('./early.js').then(({ prefetchBundle }) =>
+    prefetchBundle(new URL('../bundle/', import.meta.url), {
+        post: (message) => self.postMessage(message),
+        warn: (text) => console.warn(text),
+    }),
+);
+early.catch((error) => console.warn('render worker: no early download', error));
+
+// The Rust loader's way in (renderer/src/early.rs): a promise of the bytes of
+// `url` (absolute) as a Uint8Array if this script started fetching them, of
+// undefined otherwise. Each is handed over once: a later load (the scene
+// reloaded) fetches afresh.
+self.takeEarlyAsset = (url) => early.then((bundle) => bundle.take(String(url)), () => undefined);
+
+// The renderer could not start: the early downloads are no use now. (The Rust
+// code calls it too: most of its start-up fails outside a message handler.)
+function dropEarly(reason) {
+    early.then((bundle) => bundle.clear(reason), () => {});
+}
+self.dropEarlyAssets = dropEarly;
+
+let init, resize, attach, detach, kit;
 
 // The page does not wait for the wasm module before it starts sending, so
 // messages can arrive while the module is still downloading and compiling.
@@ -66,6 +105,7 @@ function deliver(message) {
                 console.warn('render worker: ignoring unknown message', message);
         }
     } catch (error) {
+        if (message.type === 'init') dropEarly('init failed');
         reportError(error);
     }
 }
@@ -86,19 +126,32 @@ self.onmessage = (event) => {
 // When the Rust code panics it posts its own `error` first, with the panic
 // message, and then aborts; the abort arrives here as a second, less specific
 // error ("unreachable"). The first message is the informative one.
-self.addEventListener('error', (event) => reportError(event.error ?? event.message));
-self.addEventListener('unhandledrejection', (event) => reportError(event.reason));
+self.addEventListener('error', (event) => {
+    dropEarly('the renderer failed');
+    reportError(event.error ?? event.message);
+});
+self.addEventListener('unhandledrejection', (event) => {
+    dropEarly('the renderer failed');
+    reportError(event.reason);
+});
 
-loadWasm().then(
-    () => {
-        ready = true;
-        const messages = queued;
-        queued = null;
-        messages.forEach(deliver);
-    },
-    (error) => {
-        // Without the module nothing can be delivered; drop what was queued.
-        queued = null;
-        reportError(error);
-    },
-);
+// The bindings, then the module from the download started above.
+bindings
+    .then((module) => {
+        ({ init, resize, attach, detach, kit } = module);
+        return module.default({ module_or_path: wasmResponse });
+    })
+    .then(
+        () => {
+            ready = true;
+            const messages = queued;
+            queued = null;
+            messages.forEach(deliver);
+        },
+        (error) => {
+            // Without the module nothing can be delivered; drop what was queued.
+            queued = null;
+            dropEarly('the renderer module did not load');
+            reportError(error);
+        },
+    );

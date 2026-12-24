@@ -28,6 +28,14 @@ pub fn post_loading() {
     post("loading", &[]);
 }
 
+/// `{type: 'gpu-lost', reason}`: the WebGPU device is gone (`GPUDevice.lost`;
+/// `reason` is "destroyed" or "unknown", the browser's message is in the
+/// console). The renderer has stopped drawing; only a page reload brings it
+/// back.
+pub fn post_gpu_lost(reason: &str) {
+    post("gpu-lost", &[("reason", reason.into())]);
+}
+
 /// `{type: 'error', message}`: something failed. Also logged to the console,
 /// so the failure is visible even if the page does not show it.
 pub fn post_error(message: &str) {

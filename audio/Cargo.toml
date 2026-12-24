@@ -25,8 +25,8 @@ crate-type = ["cdylib"]
 #                      AudioContext: a looping instance plus any number of
 #                      concurrent one-shot voices
 #   awsm-audio-schema  the project's data model (samples, graphs, assets)
-awsm-audio-player = "2.5"
-awsm-audio-schema = "2.5"
+awsm-audio-player = "2.7"
+awsm-audio-schema = "2.7"
 
 # Parses the exported `project.toml` (the schema crate only derives serde).
 # Only the parser is needed; the writer half stays out of the module.
@@ -35,7 +35,7 @@ serde = { version = "1", features = ["derive"] }
 
 # Fetches project.toml and the worklet .wasm files concurrently.
 futures = { version = "0.3", default-features = false, features = ["alloc"] }
-gloo-net = { version = "0.7", default-features = false, features = ["http"] }
+gloo-net = { version = "0.8", default-features = false, features = ["http"] }
 
 # ── wasm-bindgen ─────────────────────────────────────────────────────────────
 # No exact pins: Cargo.lock records the versions, and the tasks require a

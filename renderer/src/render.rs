@@ -17,7 +17,7 @@
 //! canvas size, which app is attached, the anti-aliasing wanted — and anything
 //! that needs the renderer, such as an `attach`, waits for the next frame.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 
 use awsm_renderer::core::renderer::{AwsmRendererWebGpuBuilder, DeviceRequestLimits};
@@ -37,6 +37,7 @@ use web_sys::{DedicatedWorkerGlobalScope, OffscreenCanvas};
 
 use crate::bridge::{self, Bridge, Command, Record};
 use crate::camera;
+use crate::early;
 use crate::page;
 use crate::scene::{self, SceneIndex};
 use crate::slots::{self, Slots};
@@ -47,7 +48,7 @@ use crate::stats::{self, AppStats, Phase};
 /// one release to the next, so after a deployed upgrade a browser could
 /// otherwise pair a cached old transcoder with the new worker script. Bump it
 /// together with the awsm-renderer version in Cargo.toml.
-const BASIS_VERSION: &str = "0.47.0";
+const BASIS_VERSION: &str = "0.49.0";
 
 /// Frames drawn before the page is told the scene is on screen. The very
 /// first frames after a load still have uploads settling; this is when the
@@ -109,6 +110,21 @@ thread_local! {
     /// start: the page's `stats-view` and `stats-page` can arrive before the
     /// renderer exists.
     static STATS: RefCell<StatsCollector> = RefCell::new(StatsCollector::new(stats::config()));
+
+    /// The GPU device is gone (`GPUDevice.lost`): nothing more can be drawn
+    /// with it, so the frame loop stops and the page is told (`gpu-lost`).
+    static DEVICE_LOST: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Watches the device for loss (a driver reset, the GPU process restarting,
+/// the browser reclaiming it). Without this the page sits on its last frame,
+/// frozen, while every frame's commands fail against the dead device.
+fn watch_device_lost(gpu: &awsm_renderer::core::renderer::AwsmRendererWebGpu) {
+    gpu.on_device_lost(|reason| {
+        DEVICE_LOST.with(|lost| lost.set(true));
+        tracing::warn!("the GPU device was lost ({reason}); drawing has stopped");
+        page::post_gpu_lost(&reason);
+    });
 }
 
 /// The Settings this project offers: every anti-aliasing mode, TAA by
@@ -175,7 +191,10 @@ pub fn init(
                 STATE.with(|state| state.borrow_mut().app = Some(app));
                 request_frame();
             }
-            Err(message) => page::post_error(&message),
+            Err(message) => {
+                page::post_error(&message);
+                early::drop_all("the renderer did not start");
+            }
         }
     });
 }
@@ -276,6 +295,9 @@ fn request_frame() {
 /// The `requestAnimationFrame` callback. `frame_ms` is the browser's timestamp
 /// for the frame being prepared.
 fn on_frame(frame_ms: f64) {
+    if DEVICE_LOST.with(Cell::get) {
+        return; // the loop ends here: nothing can be drawn (watch_device_lost)
+    }
     let job = STATE.with(|state| {
         let mut state = state.borrow_mut();
         let State {
@@ -424,6 +446,7 @@ impl App {
             .build()
             .await
             .map_err(|err| format!("could not create the renderer: {err}"))?;
+        watch_device_lost(&renderer.gpu);
         page::post_progress(&format!(
             "render worker: WebGPU device + renderer ready (anti-aliasing: {})",
             AaMode::from_anti_aliasing(&renderer.anti_aliasing).label()

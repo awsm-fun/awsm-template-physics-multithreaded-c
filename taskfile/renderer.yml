@@ -5,7 +5,7 @@
 #   cargo build     Rust  →  renderer/target/wasm32-unknown-unknown/<profile>/renderer.wasm
 #   wasm-bindgen    that  →  dist/renderer/renderer_bg.wasm + renderer.js (its JS glue)
 #   wasm-opt        shrinks renderer_bg.wasm in place (release only)
-#   copy            renderer/web/worker.js  →  dist/renderer/worker.js
+#   copy            renderer/web/worker.js, early.js  →  dist/renderer/
 #   stamp           dist/renderer.stamp, which tells the dev server to reload
 #
 # Two profiles (see renderer/Cargo.toml):
@@ -144,11 +144,13 @@ tasks:
       #                     renderer/.cargo/config.toml, and without the cfg
       #                     set there the WebGPU bindings do not exist. So the
       #                     cfg is added to whatever RUSTFLAGS already holds.
+      #                     The remap keeps your home folder's path out of the
+      #                     wasm, where rustc writes it with every source file.
       #   CARGO_TARGET_DIR  the `bindgen` task below reads cargo's output from
       #                     renderer/target; pin it there even if the caller
       #                     redirects cargo's target directory globally.
       - >-
-        RUSTFLAGS="${RUSTFLAGS:-} --cfg=web_sys_unstable_apis"
+        RUSTFLAGS="${RUSTFLAGS:-} --cfg=web_sys_unstable_apis --remap-path-prefix=$HOME=home"
         CARGO_TARGET_DIR="{{.RENDERER_SRC}}/target"
         cargo {{.ARGS}}
 
@@ -201,5 +203,5 @@ tasks:
     requires:
       vars: [PROFILE]
     cmds:
-      - cp "{{.RENDERER_SRC}}/web/worker.js" "{{.RENDERER_OUT}}/worker.js"
+      - cp "{{.RENDERER_SRC}}/web/worker.js" "{{.RENDERER_SRC}}/web/early.js" "{{.RENDERER_OUT}}/"
       - echo "{{.PROFILE}} $(date -u +%Y-%m-%dT%H:%M:%SZ)" > "{{.RENDERER_STAMP}}"

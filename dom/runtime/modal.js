@@ -30,7 +30,10 @@ export function modal(overlay, { dismissable = true } = {}) {
       if (event.target === overlay) close();
     });
     window.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && !overlay.hidden) close();
+      if (event.key === 'Escape' && !overlay.hidden) {
+        event.stopImmediatePropagation(); // this Escape is the panel's, not the game's
+        close();
+      }
     });
   }
   return { open, close };
