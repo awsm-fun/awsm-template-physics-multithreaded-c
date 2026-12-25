@@ -11,7 +11,7 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
-  BINARYEN_VERSION: "123"
+  BINARYEN_VERSION: "134.a"
 
 jobs:
   check:
@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # app/vendored/box3d is a git submodule.
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           submodules: true
 
@@ -35,7 +35,7 @@ jobs:
       # Compiles the C app to wasm, and supplies the wasm-capable clang that
       # one of the renderer's dependencies needs (see taskfile/renderer.yml).
       - name: Install Emscripten
-        uses: mymindstorm/setup-emsdk@v14
+        uses: emscripten-core/setup-emsdk@v16
         with:
           version: latest
 
@@ -44,12 +44,12 @@ jobs:
 
       # For the checks in tools/ (they read zstd files, which node 22.15 brought).
       - name: Install Node
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: 24
 
       - name: Install Task
-        uses: arduino/setup-task@v2
+        uses: arduino/setup-task@v3
         with:
           version: 3.x
           repo-token: ${{ secrets.GITHUB_TOKEN }}
@@ -80,7 +80,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # app/vendored/box3d is a git submodule.
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           submodules: true
 
@@ -90,7 +90,7 @@ jobs:
           targets: wasm32-unknown-unknown
 
       - name: Install Emscripten
-        uses: mymindstorm/setup-emsdk@v14
+        uses: emscripten-core/setup-emsdk@v16
         with:
           version: latest
 
@@ -119,12 +119,12 @@ jobs:
 
       # For the checks in tools/ (they read zstd files, which node 22.15 brought).
       - name: Install Node
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: 24
 
       - name: Install Task
-        uses: arduino/setup-task@v2
+        uses: arduino/setup-task@v3
         with:
           version: 3.x
           repo-token: ${{ secrets.GITHUB_TOKEN }}
