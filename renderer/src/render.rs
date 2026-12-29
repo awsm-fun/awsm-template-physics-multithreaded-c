@@ -21,6 +21,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 
 use awsm_renderer::core::renderer::{AwsmRendererWebGpuBuilder, DeviceRequestLimits};
+use awsm_renderer::preallocation::Preallocation;
 use awsm_renderer::web_global;
 use awsm_renderer::{AwsmRenderer, AwsmRendererBuilder, RendererLoadingPhase};
 use awsm_renderer_scene_loader::basis::{configure, BasisWorkerConfig};
@@ -48,7 +49,24 @@ use crate::stats::{self, AppStats, Phase};
 /// one release to the next, so after a deployed upgrade a browser could
 /// otherwise pair a cached old transcoder with the new worker script. Bump it
 /// together with the awsm-renderer version in Cargo.toml.
-const BASIS_VERSION: &str = "0.50.2";
+const BASIS_VERSION: &str = "0.51.0";
+
+/// Room for the scene's geometry, taken at once when the renderer starts. Without
+/// it the buffers start small and are replaced while the scene loads, which costs
+/// memory on the GPU and here. The sizes are what the scene in `media/live/bundle/`
+/// uses, rounded up a little. A larger scene still loads: the buffers grow.
+///
+/// Measure again when the scene changes: `renderer.meshes.geometry_pool_used_bytes()`
+/// is the first number, and the second is about a fifteenth of it.
+fn scene_geometry() -> Preallocation {
+    Preallocation {
+        mesh_geometry_bytes: 202_000,
+        mesh_index_bytes: 14_000,
+        // The scene has nothing see-through.
+        transparent_geometry_bytes: 0,
+        ..Default::default()
+    }
+}
 
 /// Frames drawn before the page is told the scene is on screen. The very
 /// first frames after a load still have uploads settling; this is when the
@@ -434,6 +452,7 @@ impl App {
             // Built with the page's anti-aliasing from the start, so start-up
             // compiles exactly the pipelines this session uses.
             .with_anti_aliasing(anti_alias.to_anti_aliasing())
+            .with_preallocation(scene_geometry())
             // GPU timestamp queries, folded into one whole-frame time for the
             // page's stats panel ("gpu time"). Cheap, and silently off on a
             // device without `timestamp-query`.
