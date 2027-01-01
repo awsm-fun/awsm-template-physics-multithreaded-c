@@ -18,6 +18,12 @@ export const GAME_NAME = 'physics-multithreaded-c';
 // projects will overwrite each other's settings.
 export const STORAGE_PREFIX = 'awsm_physics_mt_c_';
 
+// Whether the renderer draws forward, until somebody says otherwise in Advanced
+// graphics (in the Settings). Forward is good at few lights and little that
+// covers each other, but has no temporal anti-aliasing and no reflections of the
+// scene. Measure both there when your scene has grown.
+export const DRAW_FORWARD = true;
+
 // KeyboardEvent.code → bridge key (BRIDGE_KEY_* in app/src/runtime/bridge.h).
 // Only these keys reach the game; what they do is decided in
 // app/src/game/game.c. Codes name physical keys, so W/A/S/D sit in the same

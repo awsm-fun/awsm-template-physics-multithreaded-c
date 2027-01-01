@@ -19,7 +19,7 @@ use awsm_renderer::transforms::{Transform, TransformKey};
 use awsm_renderer::AwsmRenderer;
 use awsm_renderer_scene::{ColliderShape, EditorNode, NodeId, NodeKind, Trs};
 use awsm_renderer_scene_loader::{load_scene_for_player, LoadedScene, ParticleDriver};
-use awsm_renderer_settings::scene_anti_aliasing;
+use awsm_renderer_settings::{post_to_page, scene_anti_aliasing, GraphicsToPage, SceneGraphics};
 use glam::{Mat4, Quat, Vec3};
 
 use crate::bridge::{bridge_hash, Collider, Shape};
@@ -40,6 +40,8 @@ pub struct SceneIndex {
     /// The scene's particle emitters. The loader builds them; they only move
     /// when ticked, once per frame.
     pub particles: ParticleDriver,
+    /// What Advanced graphics can switch.
+    pub graphics: SceneGraphics,
 }
 
 /// A scene node with renderable meshes, plus everything needed to put it back
@@ -154,7 +156,11 @@ pub async fn load(renderer: &mut AwsmRenderer, base_url: &str) -> Result<SceneIn
         nodes: Vec::new(),
         by_name: HashMap::new(),
         particles: ParticleDriver::new(&loaded),
+        graphics: SceneGraphics::new(renderer, &loaded.lights),
     };
+    post_to_page(&GraphicsToPage::GraphicsOptions {
+        values: index.graphics.options(),
+    });
     index_nodes(
         &scene.nodes,
         renderer,

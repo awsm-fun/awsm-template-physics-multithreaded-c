@@ -524,6 +524,9 @@ body {
   color: #8fa3c4;
 }
 
+/* Advanced graphics (kit/graphics.js) brings its own look: a rule for
+   `.graphics` here wins over it. */
+
 /* The touch-device quality notice and the compiling overlay: the settings
    modal's frame, with body text and (for the notice) an OK button. */
 .notice-text {
