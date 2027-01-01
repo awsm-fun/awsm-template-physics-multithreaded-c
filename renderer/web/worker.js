@@ -4,6 +4,8 @@
 //
 //     new Worker('renderer/worker.js', { type: 'module' })
 //
+// (with ?forward or ?forward&prepass to draw another way: kit/graphics.js)
+//
 // and the build puts this file next to `renderer.js` and `renderer_bg.wasm`,
 // the wasm-bindgen output of the Rust crate in `renderer/`. Everything of
 // substance happens in that Rust code. This file only loads it and passes the
@@ -15,12 +17,14 @@
 //     { type: 'detach' }                                    →  detach()
 //     { type: 'anti-alias', mode }, { type: 'taa-scale', scale },
 //     { type: 'stats-view', … }, { type: 'stats-page', … }  →  kit(message)
+//     { type: 'graphics', id, values }, { type: 'measure', … }  →  graphics(message)
 //
-// The last four are awsm-renderer-kit's (Settings and the stats panel),
-// passed on whole. Messages back to the page (`settings-options`, `loading`,
-// `progress`, `ready`, `aa-compile-start`, `aa-compile-progress`,
-// `aa-compile-done`, `stats`, `gpu-lost`, `error`) are posted by the Rust code
-// itself; the ones sent from here are `error` and `download` (below).
+// Those for `kit` are awsm-renderer-kit's (Settings and the stats panel), and
+// like those for `graphics` they are passed on whole. Messages back to the page
+// (`settings-options`, `loading`, `progress`, `ready`, `aa-compile-start`,
+// `aa-compile-progress`, `aa-compile-done`, `graphics-options`,
+// `graphics-done`, `measured`, `stats`, `gpu-lost`, `error`) are posted by the
+// Rust code itself; the ones sent from here are `error` and `download` (below).
 //
 // Start-up does not wait in line. The moment this script runs it starts, side
 // by side:
@@ -61,7 +65,7 @@ function dropEarly(reason) {
 }
 self.dropEarlyAssets = dropEarly;
 
-let init, resize, attach, detach, kit;
+let init, resize, attach, detach, kit, graphics;
 
 // The page does not wait for the wasm module before it starts sending, so
 // messages can arrive while the module is still downloading and compiling.
@@ -94,6 +98,10 @@ function deliver(message) {
             case 'stats-view':
             case 'stats-page':
                 kit(message);
+                break;
+            case 'graphics':
+            case 'measure':
+                graphics(message);
                 break;
             case 'attach':
                 attach(message.memory, message.bridgePtr);
@@ -138,7 +146,7 @@ self.addEventListener('unhandledrejection', (event) => {
 // The bindings, then the module from the download started above.
 bindings
     .then((module) => {
-        ({ init, resize, attach, detach, kit } = module);
+        ({ init, resize, attach, detach, kit, graphics } = module);
         return module.default({ module_or_path: wasmResponse });
     })
     .then(

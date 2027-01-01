@@ -96,6 +96,13 @@ pub fn kit(message: JsValue) {
     render::kit_message(message);
 }
 
+/// Advanced graphics' messages (awsm-renderer-kit): `{type: 'graphics', id,
+/// values}` and `{type: 'measure', id, …}`.
+#[wasm_bindgen]
+pub fn graphics(message: JsValue) {
+    render::graphics_message(message);
+}
+
 /// `{type: 'attach', memory, bridgePtr}`.
 #[wasm_bindgen]
 pub fn attach(memory: JsValue, bridge_ptr: u32) {

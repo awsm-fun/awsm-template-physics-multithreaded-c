@@ -91,10 +91,11 @@ Over the canvas: the controls, whether sound is on and a status line (top
 left); a **Stats** panel (bottom-left button, described below); **About** (bottom
 centre), which says what the demo is and, on a second tab, explains every
 number in the Stats panel; and **Settings** (bottom right): the render resolution and the
-anti-aliasing (Off, SMAA, 4× MSAA, TAA, or TAA upscaling from 67%, 58% or 50%
-of the width and height). TAA is the default on a desktop. The resolution
-starts at native, held to a budget of 2.8 million pixels (so a big high-DPI
-window starts below 100%); touch devices and software GPUs start lower, and
+anti-aliasing: Off, SMAA or 4× MSAA, and by the visibility buffer, which is a
+switch away, TAA or TAA upscaling from 67%, 58% or 50% of the width and height.
+On a desktop the default is MSAA, or TAA by the visibility buffer. The
+resolution starts at native, held to a budget of 2.8 million pixels (so a big
+high-DPI window starts below 100%); touch devices and software GPUs start lower, and
 with anti-aliasing off. From there the kit's auto-tuner
 (`dom/runtime/kit/tune.js`) follows the GPU from the stats reports, aiming at
 60 fps with headroom: under TAA it moves TAA's render scale first (the kit's
@@ -106,13 +107,35 @@ at a resolution you chose, a small banner (the kit's, styled in
 `dom/runtime/style.css`) says so after a few seconds without input. Choices are remembered in
 `localStorage`, always win and are never tuned (the Auto button forgets them
 and tunes again); `?reset` in the URL forgets them, and `?aa=<mode>`
-(`taa-quality`, `msaa`, …) tries a mode for one visit. The Settings and the Stats panel are
+(`smaa`, `off`, …) tries a mode for one visit. The Settings and the Stats panel are
 [awsm-renderer-kit](https://github.com/awsm-fun/awsm-renderer-kit)'s, shared
 by every awsm-renderer app: its Rust crates in the renderer, and its JS twins
 in `dom/runtime/kit/` (synced copies; update them with the kit's
 `scripts/sync-js.sh`, never by hand). The storage
 keys share one prefix (`STORAGE_PREFIX` in `dom/game.js`): change it for
 your own project, since everything on the same origin shares `localStorage`.
+
+**Advanced graphics**, a button in the Settings, stands on the left, across
+from the Stats, so that you see what a switch does:
+
+- **Forward rendering.** The renderer can draw in two ways: forward (the
+  default here) or by a visibility buffer. It can't change that while it runs,
+  so the switch loads the page again. Forward is good at few lights and little
+  that covers each other. It has no TAA (MSAA is the default there), no
+  reflections of the scene and no contact shadows. *Depth first* is for forward
+  only. `?forward`, `?visibility` and `?prepass` try one for a single visit,
+  and `DRAW_FORWARD` in `dom/game.js` is what everybody starts with.
+- **A switch per effect.** The scene says what is on. Only what somebody
+  changed is stored, so a new scene brings its own picture along. A switch the
+  scene has no use for, or that the forward path can't do, isn't shown.
+- **Measure what each costs.** Flips every switch three times and times the
+  GPU before and after, in up to a minute. The report can be copied. Costs
+  differ a lot between computers, so measure on a slow one too, in a release
+  build (`task serve`).
+
+On an Apple computer at 1600 × 900, the table takes 2.3 ms of GPU time forward
+with MSAA 4×, and 5.2 ms by the visibility buffer with TAA. That is next to
+nothing to draw: measure again once there is a game.
 
 The Stats panel opens with the frame budget and then has one group per
 thread, so each number sits under the thread that spent it, with its unit and
@@ -219,8 +242,9 @@ the renderer, the app worker sends the page its memory and the block's address,
 and the page forwards both to the renderer (`attach`). After that it carries
 only rare messages: a new canvas size (`resize`, also how the resolution
 setting and the auto-tuner are applied), an anti-aliasing change (`anti-alias`),
-the auto-tuner's TAA render scale (`taa-scale`), and the
-renderer's progress back while it recompiles for one or loads the scene again
+the auto-tuner's TAA render scale (`taa-scale`), what Advanced graphics
+switches and measures (`graphics`, `measure`) with the answers
+(`graphics-options`, `graphics-done`, `measured`), and the renderer's progress back while it recompiles for one or loads the scene again
 (`loading`, `progress`, `ready`). The stats panel is the one regular
 exception: the render worker posts it a report about once a second
 (`stats`), and the page sends back which groups are open and its own frame
