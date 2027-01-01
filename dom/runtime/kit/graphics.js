@@ -1,4 +1,4 @@
-// awsm-renderer-kit v0.1.24: js/graphics.js, copied by the kit's scripts/sync-js.sh.
+// awsm-renderer-kit v0.1.25: js/graphics.js, copied by the kit's scripts/sync-js.sh.
 // Do not edit this copy: change the kit, then sync again.
 //
 // graphics.js — "Advanced graphics": how the renderer draws, a switch for every part of the picture, and a report of
