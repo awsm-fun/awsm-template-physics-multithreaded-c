@@ -1,4 +1,4 @@
-// awsm-renderer-kit v0.1.23: js/graphics.js, copied by the kit's scripts/sync-js.sh.
+// awsm-renderer-kit v0.1.24: js/graphics.js, copied by the kit's scripts/sync-js.sh.
 // Do not edit this copy: change the kit, then sync again.
 //
 // graphics.js — "Advanced graphics": how the renderer draws, a switch for every part of the picture, and a report of
@@ -76,6 +76,13 @@ export function addressAfterChoice(href) {
   return url.href;
 }
 
+// Forgets all that was chosen in the panel. Returns whether there was anything.
+export function forgetChoices(prefix) {
+  const stored = Object.values(keysFor(prefix)).filter((key) => storageGet(key) !== null);
+  stored.forEach(storageRemove);
+  return stored.length > 0;
+}
+
 // What is stored, without anything that isn't a switch.
 export function changesFrom(text, names = SWITCHES.flatMap(([, rows]) => rows.map(([name]) => name))) {
   let stored = null;
@@ -101,12 +108,24 @@ export function costOf(pairs, on) {
   return { cost: median(each), error: spread(each) };
 }
 
+// The picture as set, from every time it was measured. A GPU changes its speed while that goes on, so the middle one
+// stands for it, and `range` says how far it went.
+export function baseOf(all) {
+  const middle = (key) => {
+    const known = all.map((m) => m[key]).filter(Number.isFinite);
+    return known.length ? median(known) : null;
+  };
+  const figures = all.map(figure);
+  return { gpuMs: middle('gpuMs'), cpuMs: middle('cpuMs'), frameMs: middle('frameMs'), range: [Math.min(...figures), Math.max(...figures)] };
+}
+
 const seen = ({ cost, error }) => Math.abs(cost) > error;
 
 export function reportText({ title, about, base, rows, probes }) {
   const line = (name, value) => `${name.padEnd(38)}${value}`;
   const out = [`${title}: what the picture costs`, ...about.map(([name, value]) => line(name, value)), ''];
-  out.push(line('Everything as set, GPU', ms(base.gpuMs)), line('CPU, render thread', ms(base.cpuMs)), line('From frame to frame', ms(base.frameMs)));
+  const range = base.gpuMs == null ? '' : ` (${base.range.map((value) => value.toFixed(2)).join(' to ')} along the way)`;
+  out.push(line('Everything as set, GPU', ms(base.gpuMs) + range), line('CPU, render thread', ms(base.cpuMs)), line('From frame to frame', ms(base.frameMs)));
   if (base.gpuMs == null) out.push('(This browser does not time the GPU: costs are from frame lengths, and only show when frames are late.)');
   const text = (row) => line(`  ${row.label}`, `${signed(row.cost)} ±${row.error.toFixed(2)}${row.on ? '' : '   (off; if it were on)'}`);
   const sorted = [...rows].sort((a, b) => b.cost - a.cost);
@@ -114,7 +133,7 @@ export function reportText({ title, about, base, rows, probes }) {
   const lost = sorted.filter((row) => !seen(row));
   out.push('', `Cost of each, in ms per frame (median of ${ROUNDS} rounds, ± half of what lies between them)`, ...clear.map(text));
   if (lost.length) out.push('Too small to tell from noise', ...lost.map(text));
-  if (probes.length) out.push('', 'The same picture, drawn another way', ...probes.map((p) => line(`  ${p.label}`, `${ms(p.cost)} ±${p.error.toFixed(2)}`)));
+  if (probes.length) out.push('', 'The same picture, drawn another way', ...probes.map((p) => line(`  ${p.label}`, `${ms(p.cost)} ±${p.error.toFixed(2)}   (as set, in turns with it: ${ms(p.asSet)})`)));
   return out.join('\n');
 }
 
@@ -173,7 +192,7 @@ export function createGraphics(host) {
   const form = el(
     'form',
     { onsubmit: (event) => event.preventDefault() },
-    group('How it is drawn (loads the game again)', [
+    group('How it is drawn (loads the page again)', [
       ['forward', 'Forward rendering', 'Lights things as it draws them. Faster for simple scenes, but without temporal anti-aliasing and reflections of the scene.'],
       ['prepass', 'Depth first', 'Forward only: finds out what is hidden before anything is lit. Can be faster or slower.'],
     ]),
@@ -334,47 +353,46 @@ export function createGraphics(host) {
     };
     const costs = [];
     const probes = [];
-    const probe = async (label) => {
-      state.textContent = `${label}.`;
-      const each = [];
+    const asSet = [];
+    const timeAsSet = async () => {
+      asSet.push(await time());
+      return asSet.at(-1);
+    };
+    // As set and changed, then the other way round: whatever drifts, drifts for both. → [as set, changed] pairs
+    const inTurns = async (change) => {
+      const pairs = [];
       for (let round = 0; round < ROUNDS; round += 1) {
-        check();
-        each.push(figure(await time()));
+        const pair = [];
+        for (const changed of round % 2 ? [1, 0] : [0, 1]) {
+          check();
+          await change(changed === 1);
+          pair[changed] = await (changed ? time() : timeAsSet());
+        }
+        pairs.push(pair);
       }
-      probes.push({ label, cost: median(each), error: spread(each) });
+      return pairs;
+    };
+    const probe = async (label, another) => {
+      state.textContent = `${label}.`;
+      const pairs = await inTurns((changed) => picture(changed ? another : {}));
+      const each = pairs.map(([, changed]) => figure(changed));
+      probes.push({ label, cost: median(each), error: spread(each), asSet: median(pairs.map(([was]) => figure(was))) });
     };
     try {
       await apply(set);
-      const base = await time();
+      await timeAsSet();
       for (const [i, [name, label]] of there.entries()) {
         state.textContent = `${i + 1} of ${there.length}: ${label}.`;
-        const pairs = [];
-        for (let round = 0; round < ROUNDS; round += 1) {
-          // As set and switched, then the other way round: whatever drifts, drifts for both.
-          const pair = [];
-          for (const switched of round % 2 ? [1, 0] : [0, 1]) {
-            check();
-            await apply(switched ? { ...set, [name]: !set[name] } : set);
-            pair[switched] = await time();
-          }
-          pairs.push(pair);
-        }
+        const pairs = await inTurns((switched) => apply(switched ? { ...set, [name]: !set[name] } : set));
         const result = { label, on: set[name], ...costOf(pairs, set[name]) };
         costs.push(result);
         boxes.get(name).cost.textContent = seen(result) ? `${signed(result.cost)} ms` : '~0';
       }
       await apply(set);
-      picture({ share: 0.5 });
-      await probe('Half as wide and high');
-      picture({ aa: 'off' });
-      await probe('Without anti-aliasing');
-      for (const scale of taaScale === null ? [] : TAA_SCALES) {
-        picture({ scale });
-        await probe(`TAA drawing at ${Math.round(scale * 100)}%`);
-      }
-      picture();
-      await probe('As at the start');
-      text.value = reportText({ title: host.title, about: about(), base, rows: costs, probes });
+      await probe('Half as wide and high', { share: 0.5 });
+      await probe('Without anti-aliasing', { aa: 'off' });
+      for (const scale of taaScale === null ? [] : TAA_SCALES) await probe(`TAA drawing at ${Math.round(scale * 100)}%`, { scale });
+      text.value = reportText({ title: host.title, about: about(), base: baseOf(asSet), rows: costs, probes });
       report.hidden = false;
       console.info(text.value);
       state.textContent = 'Done. The figures are milliseconds of GPU time per frame.';
@@ -483,6 +501,18 @@ export function createGraphics(host) {
         if (sessionStorage.getItem(openAgain)) open();
         sessionStorage.removeItem(openAgain);
       } catch {}
+    },
+
+    // The GPU is gone for good (the renderer's `gpu-lost`), and only a reload brings it back. Something that was tried
+    // here may be why, and kept it would be sent again on every visit, and be too much again: so it is all forgotten.
+    // Returns whether something was being tried: then the device itself may be fine.
+    lost() {
+      const open = !panel.hidden;
+      const chosen = forgetChoices(host.prefix);
+      changes = {};
+      show();
+      this.loading();
+      return open || chosen;
     },
 
     // A stats report, about once a second. In its own words: `summary` has no GPU time while the panel shows the passes.
