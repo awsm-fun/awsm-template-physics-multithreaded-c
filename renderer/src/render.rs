@@ -50,7 +50,7 @@ use crate::stats::{self, AppStats, Phase};
 /// one release to the next, so after a deployed upgrade a browser could
 /// otherwise pair a cached old transcoder with the new worker script. Bump it
 /// together with the awsm-renderer version in Cargo.toml.
-const BASIS_VERSION: &str = "0.56.0";
+const BASIS_VERSION: &str = "0.57.0";
 
 /// Room for the scene's geometry, taken at once when the renderer starts. Without
 /// it the buffers start small and are replaced while the scene loads, which costs
